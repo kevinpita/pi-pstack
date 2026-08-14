@@ -1,0 +1,52 @@
+{
+  "name": "pi-pstack",
+  "version": "0.1.0",
+  "description": "Rigorous engineering workflows for the Pi coding agent, inspired by Cursor pstack.",
+  "type": "module",
+  "license": "MIT",
+  "author": "pi-pstack contributors",
+  "keywords": [
+    "pi-package",
+    "pi-coding-agent",
+    "pstack",
+    "engineering-workflow",
+    "agent-skills"
+  ],
+  "files": [
+    "extensions",
+    "skills",
+    "docs",
+    "scripts",
+    "tests",
+    "tsconfig.json",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "scripts": {
+    "check": "npm run typecheck && npm test && npm run validate:skills",
+    "test": "node --import tsx --test tests/**/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "validate:skills": "node --import tsx scripts/validate-skills.ts"
+  },
+  "pi": {
+    "extensions": [
+      "./extensions/index.ts"
+    ],
+    "skills": [
+      "./skills"
+    ]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "0.84.1",
+    "@types/node": "^22.19.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0"
+  },
+  "engines": {
+    "node": ">=22.19"
+  }
+}
