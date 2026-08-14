@@ -10,6 +10,9 @@ import {
 	parseModelRef,
 	readyModelRefs,
 	restoreActiveState,
+	splitThinkingSuffix,
+	supportedThinkingLevels,
+	withThinkingLevel,
 } from "../extensions/lib.js";
 
 test("mergeConfig layers valid values and ignores malformed values", () => {
@@ -68,6 +71,56 @@ test("readyModelRefs keeps only ready models inside the current scope", () => {
 	assert.deepEqual(readyModelRefs(available, scoped), ["anthropic/ready-a"]);
 });
 
+test("thinking helpers preserve model refs and expose supported levels", () => {
+	assert.deepEqual(splitThinkingSuffix("openai-codex/gpt-5.6-sol:xhigh"), {
+		modelRef: "openai-codex/gpt-5.6-sol",
+		thinkingLevel: "xhigh",
+	});
+	assert.deepEqual(splitThinkingSuffix("openrouter/vendor/model:preview"), {
+		modelRef: "openrouter/vendor/model:preview",
+	});
+	assert.equal(
+		withThinkingLevel("openai-codex/gpt-5.6-sol:high", "max"),
+		"openai-codex/gpt-5.6-sol:max",
+	);
+	assert.equal(withThinkingLevel(INHERIT_PARENT, "xhigh"), INHERIT_PARENT);
+
+	assert.deepEqual(
+		supportedThinkingLevels({
+			provider: "openai-codex",
+			id: "gpt-5.6-sol",
+			reasoning: true,
+			thinkingLevelMap: { xhigh: "xhigh", max: "max" },
+		}),
+		["off", "minimal", "low", "medium", "high", "xhigh", "max"],
+	);
+	assert.deepEqual(
+		supportedThinkingLevels({
+			provider: "example",
+			id: "fixed",
+			reasoning: true,
+			thinkingLevelMap: { off: null, xhigh: null, max: "max" },
+		}),
+		["minimal", "low", "medium", "high", "max"],
+	);
+	assert.deepEqual(
+		supportedThinkingLevels({
+			provider: "example",
+			id: "standard",
+			reasoning: true,
+		}),
+		["off", "minimal", "low", "medium", "high"],
+	);
+	assert.deepEqual(
+		supportedThinkingLevels({
+			provider: "example",
+			id: "plain",
+			reasoning: false,
+		}),
+		["off"],
+	);
+});
+
 test("restoreActiveState follows the active branch order", () => {
 	assert.equal(
 		restoreActiveState(
@@ -122,6 +175,10 @@ test("parseModelRef separates provider and model", () => {
 	assert.deepEqual(parseModelRef("openai/gpt-5"), {
 		provider: "openai",
 		model: "gpt-5",
+	});
+	assert.deepEqual(parseModelRef("openai-codex/gpt-5.6-sol:xhigh"), {
+		provider: "openai-codex",
+		model: "gpt-5.6-sol:xhigh",
 	});
 	assert.equal(parseModelRef("inherit-parent"), undefined);
 	assert.equal(parseModelRef("/broken"), undefined);

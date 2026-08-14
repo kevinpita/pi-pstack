@@ -17,6 +17,12 @@ This is an independent port. It is not an official pstack package.
 
 ## Install
 
+From npm:
+
+```bash
+pi install npm:@kevinpita/pi-pstack
+```
+
 From this checkout:
 
 ```bash
@@ -119,16 +125,16 @@ Run `/pstack-setup` or edit `~/.pi/agent/pstack.json`. Setup shows only models f
 {
   "defaultOn": false,
   "models": {
-    "analysis": "inherit-parent",
-    "implementation": "inherit-parent",
-    "review": ["inherit-parent"]
+    "analysis": "openai-codex/gpt-5.6-sol:xhigh",
+    "implementation": "openai-codex/gpt-5.6-sol:xhigh",
+    "review": ["openai-codex/gpt-5.6-sol:xhigh"]
   }
 }
 ```
 
 Project overrides can go in `.pi/pstack.json` after the project is trusted. See [configuration](docs/configuration.md).
 
-Role values guide a compatible delegation tool. They do not change the current Pi model. Use `provider/model-id` or `inherit-parent`.
+Role values guide a compatible delegation tool. They do not change the current Pi model. Use `provider/model-id`, an optional thinking suffix such as `:xhigh`, or `inherit-parent`. `/pstack-setup` shows only the thinking levels that the selected model supports.
 
 ## Differences from Cursor pstack
 

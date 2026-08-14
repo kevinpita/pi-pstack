@@ -22,9 +22,24 @@ export interface SessionStateEntry {
 	data?: unknown;
 }
 
+export const THINKING_LEVELS = [
+	"off",
+	"minimal",
+	"low",
+	"medium",
+	"high",
+	"xhigh",
+	"max",
+] as const;
+
+export type ThinkingLevel = (typeof THINKING_LEVELS)[number];
+export type ThinkingLevelMap = Partial<Record<ThinkingLevel, string | null>>;
+
 export interface ModelIdentity {
 	provider: string;
 	id: string;
+	reasoning?: boolean;
+	thinkingLevelMap?: ThinkingLevelMap;
 }
 
 export interface ProviderAuthState {
@@ -139,7 +154,43 @@ Configured model roles:
 - implementation: ${config.models.implementation}
 - review: ${config.models.review.join(", ")}
 
-The value ${INHERIT_PARENT} means that the role uses the current Pi model. Model configuration is guidance for an available delegation tool. It does not require delegation.`;
+The value ${INHERIT_PARENT} means that the role uses the current Pi model and thinking level. A model suffix such as :xhigh sets the thinking level for that delegated role. Model configuration is guidance for an available delegation tool. It does not require delegation.`;
+}
+
+export function splitThinkingSuffix(value: string): {
+	modelRef: string;
+	thinkingLevel?: ThinkingLevel;
+} {
+	const separator = value.lastIndexOf(":");
+	if (separator < 0) return { modelRef: value };
+	const suffix = value.slice(separator + 1);
+	const thinkingLevel = THINKING_LEVELS.find((level) => level === suffix);
+	if (!thinkingLevel) return { modelRef: value };
+	return { modelRef: value.slice(0, separator), thinkingLevel };
+}
+
+export function withThinkingLevel(
+	modelRef: string,
+	thinkingLevel: ThinkingLevel,
+): string {
+	if (modelRef === INHERIT_PARENT) return modelRef;
+	return `${splitThinkingSuffix(modelRef).modelRef}:${thinkingLevel}`;
+}
+
+export function supportedThinkingLevels(
+	model: ModelIdentity | undefined,
+): ThinkingLevel[] {
+	if (model?.reasoning === false) return ["off"];
+	if (!model?.thinkingLevelMap)
+		return THINKING_LEVELS.filter(
+			(level) => level !== "xhigh" && level !== "max",
+		);
+	return THINKING_LEVELS.filter((level) => {
+		const mapped = model.thinkingLevelMap?.[level];
+		if (mapped === null) return false;
+		if (level === "xhigh" || level === "max") return mapped !== undefined;
+		return true;
+	});
 }
 
 export function parseModelRef(

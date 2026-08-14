@@ -1,10 +1,21 @@
 {
-  "name": "pi-pstack",
+  "name": "@kevinpita/pi-pstack",
   "version": "0.1.0",
   "description": "Rigorous engineering workflows for the Pi coding agent, inspired by Cursor pstack.",
   "type": "module",
   "license": "MIT",
   "author": "pi-pstack contributors",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kevinpita/pi-pstack.git"
+  },
+  "bugs": {
+    "url": "https://github.com/kevinpita/pi-pstack/issues"
+  },
+  "homepage": "https://github.com/kevinpita/pi-pstack#readme",
+  "publishConfig": {
+    "access": "public"
+  },
   "keywords": [
     "pi-package",
     "pi-coding-agent",
@@ -25,6 +36,7 @@
   ],
   "scripts": {
     "check": "npm run typecheck && npm test && npm run validate:skills",
+    "prepublishOnly": "npm run check",
     "test": "node --import tsx --test tests/**/*.test.ts",
     "typecheck": "tsc --noEmit",
     "validate:skills": "node --import tsx scripts/validate-skills.ts"

@@ -24,6 +24,15 @@ interface HarnessOptions {
 		string,
 		{ configured: boolean; source?: string; label?: string }
 	>;
+	thinkingLevel?:
+		| "off"
+		| "minimal"
+		| "low"
+		| "medium"
+		| "high"
+		| "xhigh"
+		| "max";
+	selectionResponses?: Array<string | undefined>;
 }
 
 function createHarness(options: HarnessOptions = {}) {
@@ -35,6 +44,7 @@ function createHarness(options: HarnessOptions = {}) {
 	const statuses: Array<string | undefined> = [];
 	const notifications: Array<{ message: string; level: string }> = [];
 	const selections: Array<{ title: string; values: string[] }> = [];
+	const selectionResponses = [...(options.selectionResponses ?? [])];
 	const branch = options.branch ?? [
 		{ type: "custom", customType: STATE_ENTRY_TYPE, data: { active: false } },
 	];
@@ -61,6 +71,7 @@ function createHarness(options: HarnessOptions = {}) {
 	const ctx = {
 		cwd: "/tmp/pi-pstack-test",
 		hasUI: true,
+		thinkingLevel: options.thinkingLevel ?? "high",
 		scopedModels: (options.scopedModels ?? []).map((model) => ({ model })),
 		modelRegistry: {
 			getAvailable: () => options.availableModels ?? [],
@@ -83,7 +94,7 @@ function createHarness(options: HarnessOptions = {}) {
 			},
 			select(title: string, values: string[]) {
 				selections.push({ title, values });
-				return undefined;
+				return selectionResponses.shift();
 			},
 			confirm() {
 				return false;
@@ -136,6 +147,46 @@ test("pstack setup excludes ambient providers from the current scope", async () 
 		{
 			message: "Logged-in providers: OPENAI-CODEX [openai-codex, stored]",
 			level: "info",
+		},
+	]);
+});
+
+test("pstack setup offers supported thinking levels for each role model", async () => {
+	const modelRef = "openai-codex/gpt-5.6-sol";
+	const harness = createHarness({
+		availableModels: [
+			{
+				provider: "openai-codex",
+				id: "gpt-5.6-sol",
+				reasoning: true,
+				thinkingLevelMap: { xhigh: "xhigh", max: "max" },
+			},
+		],
+		thinkingLevel: "xhigh",
+		selectionResponses: [modelRef, "xhigh (current Pi)", undefined],
+	});
+
+	await harness.commands.get("pstack-setup")?.("", harness.ctx);
+	assert.deepEqual(harness.selections, [
+		{
+			title: "Analysis model (logged-in providers only)",
+			values: [`${INHERIT_PARENT} (current)`, modelRef],
+		},
+		{
+			title: `Analysis thinking level (${modelRef})`,
+			values: [
+				"xhigh (current Pi)",
+				"off",
+				"minimal",
+				"low",
+				"medium",
+				"high",
+				"max",
+			],
+		},
+		{
+			title: "Implementation model (logged-in providers only)",
+			values: [`${INHERIT_PARENT} (current)`, modelRef],
 		},
 	]);
 });

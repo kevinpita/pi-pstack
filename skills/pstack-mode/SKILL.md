@@ -75,7 +75,7 @@ Delegation is optional. First inspect active tools and obey the current system i
 - If the `subagent` tool is active and permitted, call its `list` action before execution. Use one child for one independent lane. Use a `workflowScript` with stable keys and `runs.all` for parallel lanes. Use fresh context for review. Use a managed worktree for isolated mutation lanes.
 - If only a `workflow` tool is active, use it only when the user explicitly opted in to a workflow. Otherwise stay in the parent.
 - If no delegation tool is active, run the same lanes as explicit sequential passes. Separate implementation and review in time and re-read the diff before the review pass.
-- Use the configured analysis, implementation, and review model roles when the selected tool supports model choice. `inherit-parent` means omit the model override.
+- Use the configured analysis, implementation, and review model roles when the selected tool supports model choice. Pass a configured `:<thinking-level>` suffix unchanged. `inherit-parent` means omit the model override and keep the current Pi model and thinking level.
 - A worker gets the goal, scope, evidence already found, exact output, verification command, authority limits, and target directory. A file name or issue number alone is not a brief.
 
 The parent owns the final design, diff, verification, and report. Do not paste raw worker output.

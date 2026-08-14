@@ -20,9 +20,14 @@ import {
 	mergeConfig,
 	readyModelRefs,
 	restoreActiveState,
+	splitThinkingSuffix,
+	supportedThinkingLevels,
+	withThinkingLevel,
+	type ModelIdentity,
 	type PstackConfig,
 	type PstackConfigInput,
 	type SessionStateEntry,
+	type ThinkingLevel,
 } from "./lib.js";
 
 function readConfig(path: string): PstackConfigInput | undefined {
@@ -52,7 +57,7 @@ function writeConfig(path: string, config: PstackConfig): void {
 	renameSync(temporaryPath, path);
 }
 
-function availableModelRefs(ctx: ExtensionContext): string[] {
+function availableModels(ctx: ExtensionContext): ModelIdentity[] {
 	const available = ctx.modelRegistry.getAvailable();
 	const providers = [...new Set(available.map((model) => model.provider))];
 	const loggedInProviders = new Set(
@@ -64,7 +69,8 @@ function availableModelRefs(ctx: ExtensionContext): string[] {
 		loggedInProviders.has(model.provider),
 	);
 	const scoped = ctx.scopedModels.map((entry) => entry.model);
-	return readyModelRefs(loggedIn, scoped);
+	const ready = new Set(readyModelRefs(loggedIn, scoped));
+	return loggedIn.filter((model) => ready.has(`${model.provider}/${model.id}`));
 }
 
 function readyProviderSummary(
@@ -104,6 +110,73 @@ async function chooseModel(
 	return selected.replace(/ \(current\)$/, "");
 }
 
+async function chooseRoleModel(
+	ctx: ExtensionContext,
+	title: string,
+	models: ModelIdentity[],
+	current: string,
+): Promise<string | undefined> {
+	const refs = models.map((model) => `${model.provider}/${model.id}`);
+	const currentSelection = splitThinkingSuffix(current);
+	const selectedModel = await chooseModel(
+		ctx,
+		`${title} model (logged-in providers only)`,
+		refs,
+		currentSelection.modelRef,
+	);
+	if (!selectedModel || selectedModel === INHERIT_PARENT) return selectedModel;
+
+	const model = models.find(
+		(candidate) => `${candidate.provider}/${candidate.id}` === selectedModel,
+	);
+	const levels = supportedThinkingLevels(model);
+	if (levels.length === 0) {
+		ctx.ui.notify(
+			`${selectedModel} does not expose a supported thinking level`,
+			"warning",
+		);
+		return selectedModel;
+	}
+	if (levels.length === 1) return withThinkingLevel(selectedModel, levels[0]);
+
+	const sessionLevel = levels.find(
+		(level) => level === (ctx.thinkingLevel as ThinkingLevel),
+	);
+	const currentLevel =
+		currentSelection.modelRef === selectedModel &&
+		currentSelection.thinkingLevel &&
+		levels.includes(currentSelection.thinkingLevel)
+			? currentSelection.thinkingLevel
+			: undefined;
+	const preferred =
+		currentLevel ??
+		sessionLevel ??
+		(levels.includes("high") ? "high" : levels.at(-1));
+	const preferredNote = currentLevel
+		? "current role"
+		: sessionLevel
+			? "current Pi"
+			: "recommended";
+	const ordered = preferred
+		? [preferred, ...levels.filter((level) => level !== preferred)]
+		: levels;
+	const labels = ordered.map((level) =>
+		level === preferred ? `${level} (${preferredNote})` : level,
+	);
+	const selected = await ctx.ui.select(
+		`${title} thinking level (${selectedModel})`,
+		labels,
+	);
+	if (!selected) return undefined;
+	return withThinkingLevel(
+		selectedModel,
+		selected.replace(
+			/ \((?:current role|current Pi|recommended)\)$/,
+			"",
+		) as ThinkingLevel,
+	);
+}
+
 async function setupConfig(
 	ctx: ExtensionContext,
 	current: PstackConfig,
@@ -116,8 +189,9 @@ async function setupConfig(
 		return undefined;
 	}
 
-	const choices = availableModelRefs(ctx);
-	if (choices.length === 0) {
+	const models = availableModels(ctx);
+	const modelRefs = models.map((model) => `${model.provider}/${model.id}`);
+	if (models.length === 0) {
 		const scope =
 			ctx.scopedModels.length > 0 ? " in the current model scope" : "";
 		ctx.ui.notify(
@@ -127,38 +201,38 @@ async function setupConfig(
 		return undefined;
 	}
 	ctx.ui.notify(
-		`Logged-in providers: ${readyProviderSummary(ctx, choices)}`,
+		`Logged-in providers: ${readyProviderSummary(ctx, modelRefs)}`,
 		"info",
 	);
 
-	const analysis = await chooseModel(
+	const analysis = await chooseRoleModel(
 		ctx,
-		"Analysis model (logged-in providers only)",
-		choices,
+		"Analysis",
+		models,
 		current.models.analysis,
 	);
 	if (!analysis) return undefined;
-	const implementation = await chooseModel(
+	const implementation = await chooseRoleModel(
 		ctx,
-		"Implementation model (logged-in providers only)",
-		choices,
+		"Implementation",
+		models,
 		current.models.implementation,
 	);
 	if (!implementation) return undefined;
-	const primaryReview = await chooseModel(
+	const primaryReview = await chooseRoleModel(
 		ctx,
-		"Primary review model (logged-in providers only)",
-		choices,
+		"Primary review",
+		models,
 		current.models.review[0] ?? INHERIT_PARENT,
 	);
 	if (!primaryReview) return undefined;
 
 	const review = [primaryReview];
 	if (await ctx.ui.confirm("Review panel", "Add a second review model?")) {
-		const second = await chooseModel(
+		const second = await chooseRoleModel(
 			ctx,
-			"Second review model (logged-in providers only)",
-			choices,
+			"Second review",
+			models,
 			INHERIT_PARENT,
 		);
 		if (second && !review.includes(second)) review.push(second);
